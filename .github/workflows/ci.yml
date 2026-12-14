@@ -47,3 +47,4 @@ jobs:
           }
           if ($out -notmatch '10 checks, 2 failed') { throw 'expected 10 checks, 2 failed' }
           Write-Host 'PowerShell check OK'
+          exit 0   # the script's exit 1 was expected; don't let it fail the step
