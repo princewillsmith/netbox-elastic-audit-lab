@@ -1,0 +1,49 @@
+name: netbox-audit
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install pytest
+        run: pip install pytest
+      - name: Unit and integration tests (fake NetBox + fake Elasticsearch)
+        run: python -m pytest -v
+
+  powershell:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Start fake NetBox
+        run: |
+          python -m tests.fakes netbox --port 8001 &
+          for i in $(seq 1 20); do curl -s -o /dev/null http://127.0.0.1:8001/api/ && break; sleep 0.5; done
+      - name: PowerShell check must catch r2 eth2 and r4 (expects exit 1)
+        shell: pwsh
+        run: |
+          $env:NETBOX_TOKEN = 'nbt_labkey000001.0123456789abcdef0123456789abcdef01234567'
+          $out = & pwsh -NoProfile -File ./powershell/Test-InterfaceIp.ps1 -NetBoxUrl http://127.0.0.1:8001 -ConfigDir ./configs *>&1 | Out-String
+          $code = $LASTEXITCODE
+          Write-Host $out
+          if ($code -ne 1) { throw "expected exit 1, got $code" }
+          foreach ($want in @('10.1.23.2/29', 'missing')) {
+            if ($out -notmatch [regex]::Escape($want)) { throw "expected '$want' in output" }
+          }
+          if ($out -notmatch '10 checks, 2 failed') { throw 'expected 10 checks, 2 failed' }
+          Write-Host 'PowerShell check OK'

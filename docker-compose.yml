@@ -1,0 +1,86 @@
+# Local lab stack: NetBox (source of truth) + Elasticsearch + Kibana.
+# LAB ONLY: fixed passwords, Elasticsearch security off, all ports on localhost.
+#   docker compose up -d        (NetBox takes ~2 min on first start: migrations)
+#   make seed audit kibana
+x-netbox-env: &netbox-env
+  DB_HOST: postgres
+  DB_NAME: netbox
+  DB_USER: netbox
+  DB_PASSWORD: netbox-lab-only
+  REDIS_HOST: valkey
+  REDIS_CACHE_HOST: valkey
+  REDIS_PASSWORD: ""
+  REDIS_CACHE_PASSWORD: ""
+  SECRET_KEY: "lab-only-secret-key-change-me-0123456789abcdefghijklmnopqrstuv"
+  API_TOKEN_PEPPER_1: "lab-only-pepper-change-me-0123456789abcdefghijklmnopqrstuvwx"
+  SKIP_SUPERUSER: "false"
+  SUPERUSER_NAME: admin
+  SUPERUSER_EMAIL: admin@example.com
+  SUPERUSER_PASSWORD: admin-lab-only
+  # v2 token => Authorization: Bearer nbt_<key>.<token>
+  SUPERUSER_API_KEY: labkey000001
+  SUPERUSER_API_TOKEN: 0123456789abcdef0123456789abcdef01234567
+
+services:
+  netbox:
+    image: docker.io/netboxcommunity/netbox:${NETBOX_VERSION:-v4.7}
+    depends_on:
+      postgres: {condition: service_healthy}
+      valkey: {condition: service_healthy}
+    environment: *netbox-env
+    ports: ["127.0.0.1:8000:8080"]
+    healthcheck:
+      test: "/opt/netbox/health.sh"
+      start_period: 300s
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  netbox-worker:
+    image: docker.io/netboxcommunity/netbox:${NETBOX_VERSION:-v4.7}
+    depends_on:
+      netbox: {condition: service_healthy}
+    environment: *netbox-env
+    command: [/opt/netbox/venv/bin/python, /opt/netbox/netbox/manage.py, rqworker]
+
+  postgres:
+    image: docker.io/postgres:17-alpine
+    environment:
+      POSTGRES_DB: netbox
+      POSTGRES_USER: netbox
+      POSTGRES_PASSWORD: netbox-lab-only
+    healthcheck:
+      test: "pg_isready -q -d netbox -U netbox"
+      interval: 5s
+      retries: 20
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+
+  valkey:
+    image: docker.io/valkey/valkey:8-alpine
+    healthcheck:
+      test: "valkey-cli ping | grep -q PONG"
+      interval: 2s
+      retries: 20
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:${ES_VERSION:-9.1.0}
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    ports: ["127.0.0.1:9200:9200"]
+    healthcheck:
+      test: "curl -fs http://localhost:9200/_cluster/health || exit 1"
+      interval: 10s
+      retries: 30
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:${ES_VERSION:-9.1.0}
+    depends_on:
+      elasticsearch: {condition: service_healthy}
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+    ports: ["127.0.0.1:5601:5601"]
+
+volumes:
+  pgdata:

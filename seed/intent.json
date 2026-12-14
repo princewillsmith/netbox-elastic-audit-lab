@@ -1,0 +1,42 @@
+{
+  "_comment": "Intended state. seed_netbox.py loads this into a real NetBox, and the test fake serves it as NetBox API responses. NetBox is the source of truth; configs/ holds what is actually running.",
+  "site": "lab-warsaw",
+  "devices": [
+    {
+      "name": "r1", "status": "active", "role": "router", "bgp_asn": 65001,
+      "interfaces": [
+        {"name": "lo",   "enabled": true, "ip": "10.255.0.1/32"},
+        {"name": "eth1", "enabled": true, "ip": "10.1.12.2/29", "description": "to r2"},
+        {"name": "eth2", "enabled": true, "ip": "10.1.13.2/29", "description": "to r3"}
+      ]
+    },
+    {
+      "name": "r2", "status": "active", "role": "router", "bgp_asn": 65002,
+      "interfaces": [
+        {"name": "lo",   "enabled": true, "ip": "10.255.0.2/32"},
+        {"name": "eth1", "enabled": true, "ip": "10.1.12.3/29", "description": "to r1"},
+        {"name": "eth2", "enabled": true, "ip": "10.1.23.2/29", "description": "to r3"}
+      ]
+    },
+    {
+      "name": "r3", "status": "active", "role": "router", "bgp_asn": 65003,
+      "interfaces": [
+        {"name": "lo",   "enabled": true, "ip": "10.255.0.3/32"},
+        {"name": "eth1", "enabled": true, "ip": "10.1.23.3/29", "description": "to r2"},
+        {"name": "eth2", "enabled": true, "ip": "10.1.13.3/29", "description": "to r1"}
+      ]
+    },
+    {
+      "name": "r4", "status": "active", "role": "router", "bgp_asn": 65004,
+      "interfaces": [
+        {"name": "lo", "enabled": true, "ip": "10.255.0.4/32"}
+      ]
+    },
+    {
+      "name": "r5", "status": "planned", "role": "router", "bgp_asn": 65005,
+      "interfaces": [
+        {"name": "lo", "enabled": true, "ip": "10.255.0.5/32"}
+      ]
+    }
+  ]
+}
